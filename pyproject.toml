@@ -1,6 +1,6 @@
 [project]
 name = "explitest-plugin"
-version = "0.2.2"
+version = "0.3.0"
 description = "Add your description here"
 readme = "README.md"
 authors = [
@@ -12,7 +12,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
-    "aisc-plugin-interface>=0.2.6",
+    "aisc-plugin-interface>=0.3.0",
     "explitest",
     "lime>=0.2.0.1",
     "numpy>=2.4.2",
@@ -32,7 +32,9 @@ explitest = { git = "https://github.com/serval-uni-lu/ExpliTest.git", rev = "0b8
 
 [dependency-groups]
 dev = [
+    "onnx>=1.23.2",
     "pre-commit>=4.6.0",
+    "pytest>=9.1.1",
     "ruff>=0.15.11",
     "ty>=0.0.32",
 ]

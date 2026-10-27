@@ -67,8 +67,8 @@ def add_metrics(cls: type[T]) -> type[T]:
     for name in cls.metric_names():
 
         @metric(name)
-        def fct(self, evaluation_output: dict, _name=name) -> list[Measure]:
-            measures: list[dict] = evaluation_output.get(_name, [])
+        def fct(self, evaluation_output: dict | None, _name=name) -> list[Measure]:
+            measures: list[dict] = evaluation_output.get(_name, []) if evaluation_output else []
 
             return [
                 Measure(

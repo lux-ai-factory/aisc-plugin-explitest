@@ -19,9 +19,7 @@ from explainers import ExplainerFactory
 
 
 class BaseEstimatorProtocol(Protocol):
-    def predict_proba(
-        self, X: np.typing.NDArray[np.float64]
-    ) -> np.typing.NDArray[np.float64]: ...
+    def predict_proba(self, X: np.typing.NDArray[np.float64]) -> np.typing.NDArray[np.float64]: ...
 
 
 # ============================================================
@@ -80,9 +78,7 @@ METRIC_TO_CATEGORY.update({m: "Robustness" for m in ROBUSTNESS_METRICS})
 METRIC_TO_CATEGORY.update({m: "Complexity" for m in COMPLEXITY_METRICS})
 METRIC_TO_CATEGORY.update({m: "Performance" for m in PERFORMANCE_METRICS})
 
-_METRIC_TO_CATEGORY_LOWER: Dict[str, str] = {
-    k.lower(): v for k, v in METRIC_TO_CATEGORY.items()
-}
+_METRIC_TO_CATEGORY_LOWER: Dict[str, str] = {k.lower(): v for k, v in METRIC_TO_CATEGORY.items()}
 
 
 def _infer_metric_category(metric: Any) -> Optional[str]:
@@ -156,9 +152,7 @@ def compute_weighted_scores(
 
     unknown = work["_metric_category"].isna()
     if unknown.any():
-        unknown_metrics = sorted(
-            set(work.loc[unknown, metric_col].astype(str).tolist())
-        )
+        unknown_metrics = sorted(set(work.loc[unknown, metric_col].astype(str).tolist()))
         msg = f"Unknown metric(s) with no category mapping: {unknown_metrics}"
         if strict_metric_mapping:
             raise ValueError(msg)
@@ -169,9 +163,9 @@ def compute_weighted_scores(
             value_col
         ].transform(_minmax_series)
     else:
-        work["metric_norm"] = work.groupby([metric_col], dropna=False)[
-            value_col
-        ].transform(_minmax_series)
+        work["metric_norm"] = work.groupby([metric_col], dropna=False)[value_col].transform(
+            _minmax_series
+        )
 
     cat_means = (
         work.groupby(group_keys + ["_metric_category"], dropna=False)
@@ -261,9 +255,7 @@ def rank_and_select_top_k(
     ).copy()
 
     if ranking_all["final_score"].notna().any():
-        ranking_all["rank"] = ranking_all["final_score"].rank(
-            method="average", ascending=False
-        )
+        ranking_all["rank"] = ranking_all["final_score"].rank(method="average", ascending=False)
     else:
         ranking_all["rank"] = np.nan
 
@@ -271,9 +263,7 @@ def rank_and_select_top_k(
     ranking_topk = eligible.head(min(k, len(eligible))).reset_index(drop=True)
 
     topk_pairs = list(
-        zip(
-            ranking_topk[model_col].astype(str), ranking_topk[explainer_col].astype(str)
-        )
+        zip(ranking_topk[model_col].astype(str), ranking_topk[explainer_col].astype(str))
     )
     return ranking_all, ranking_topk, topk_pairs
 
@@ -319,24 +309,18 @@ class TabularAsSingleStepTSModel:
     def __init__(self, predictor: Any):
         self.predictor = predictor
         maybe_classes = getattr(predictor, "classes_", None)
-        self.classes_ = (
-            np.asarray(maybe_classes, dtype=int) if maybe_classes is not None else None
-        )
+        self.classes_ = np.asarray(maybe_classes, dtype=int) if maybe_classes is not None else None
 
     def __call__(self, x_btf: np.ndarray) -> np.ndarray:
         x = np.asarray(x_btf, dtype=np.float64)
         if x.ndim != 3:
             raise ValueError(f"Expected shape (B, T, F), got {x.shape}")
         if x.shape[1] != 1:
-            raise ValueError(
-                f"This adapter expects singleton time axis T=1, got T={x.shape[1]}"
-            )
+            raise ValueError(f"This adapter expects singleton time axis T=1, got T={x.shape[1]}")
         x_tab = x[:, 0, :]
         probs = np.asarray(self.predictor.predict_proba(x_tab), dtype=np.float64)
         if probs.ndim != 2:
-            raise ValueError(
-                f"predict_proba must return shape (B, K), got {probs.shape}"
-            )
+            raise ValueError(f"predict_proba must return shape (B, K), got {probs.shape}")
         n_classes = int(probs.shape[1])
         if self.classes_ is None or int(self.classes_.shape[0]) != n_classes:
             self.classes_ = np.arange(n_classes, dtype=int)
@@ -428,8 +412,7 @@ def build_explain_fn_single_step(
         attr_tab = np.asarray(attr_tab, dtype=np.float64)
         if attr_tab.shape != x_tab.shape:
             raise ValueError(
-                f"tabular explainer output shape {attr_tab.shape}"
-                f"does not match input {x_tab.shape}"
+                f"tabular explainer output shape {attr_tab.shape}does not match input {x_tab.shape}"
             )
         return attr_tab[:, np.newaxis, :]
 
@@ -449,9 +432,7 @@ class SklearnPredictWrapper:
     def __init__(self, model: BaseEstimatorProtocol):
         self.model = model
         maybe_classes = getattr(model, "classes_", None)
-        self.classes_ = (
-            np.asarray(maybe_classes, dtype=int) if maybe_classes is not None else None
-        )
+        self.classes_ = np.asarray(maybe_classes, dtype=int) if maybe_classes is not None else None
 
     def predict_proba(self, x: np.ndarray) -> np.ndarray:
         return np.asarray(self.model.predict_proba(x), dtype=np.float64)
@@ -612,9 +593,7 @@ def evaluate_tabular_model(
                         "metric": metric_id,
                         "status": "ok",
                         "n_scores": int(scores_arr.size),
-                        "mean": float(np.nanmean(scores_arr))
-                        if scores_arr.size
-                        else "",
+                        "mean": float(np.nanmean(scores_arr)) if scores_arr.size else "",
                         "std": float(np.nanstd(scores_arr)) if scores_arr.size else "",
                         "min": float(np.nanmin(scores_arr)) if scores_arr.size else "",
                         "max": float(np.nanmax(scores_arr)) if scores_arr.size else "",
@@ -624,13 +603,8 @@ def evaluate_tabular_model(
                     }
                 )
 
-                mean_txt = (
-                    float(np.nanmean(scores_arr)) if scores_arr.size else float("nan")
-                )
-                print(
-                    f"  {metric_id:35s} "
-                    f"mean={mean_txt:.6f} nan={nan_count} inf={inf_count}"
-                )
+                mean_txt = float(np.nanmean(scores_arr)) if scores_arr.size else float("nan")
+                print(f"  {metric_id:35s} mean={mean_txt:.6f} nan={nan_count} inf={inf_count}")
             except Exception as exc:
                 err = str(exc)
                 print(f"  {metric_id:35s} FAILED: {err}")
@@ -676,9 +650,7 @@ if __name__ == "__main__":
     )
 
     # Split into train/test
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.3, random_state=42
-    )
+    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
 
     # Train sklearn model
     model = RandomForestClassifier(n_estimators=10, random_state=42, max_depth=5)
@@ -696,9 +668,7 @@ if __name__ == "__main__":
     )
 
     values = (
-        top_k_aggregated_metrics[
-            ["explainer", "Faithfulness", "Robustness", "Complexity"]
-        ]
+        top_k_aggregated_metrics[["explainer", "Faithfulness", "Robustness", "Complexity"]]
         .replace({np.nan: None})
         .to_dict(orient="records")
     )

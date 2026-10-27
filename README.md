@@ -182,7 +182,29 @@ src/explitest_plugin/
 ├── model_input_provider.py  # ONNX model loader + predictor adapter
 ├── iterators.py             # Date windowing utilities
 ├── utils.py                 # Feature model, metric grouping, decorators
-└── credit_scoring_config.json  # Default config for Lending Club data
+```
+
+### Validation & test coverage
+
+All gates run through `uv`:
+
+```bash
+uv run ruff check src tests && uv run ruff format src tests && uv run ty check src tests
+uv run python -m pytest -q tests/   # 8 passed
+```
+
+Tests are driven by **deterministic generated fixtures**: `tests/generate_files.py`
+writes each case (ONNX model, train/test CSVs, features+target+date datashape
+payload, webapp-importable `config.json`) into `tests/files/<case>/` (gitignored),
+and `tests/conftest.py` regenerates them automatically at collection time:
+
+| Case | Covers |
+|---|---|
+| `default` | Happy path — full `evaluate()` returns all 4 metrics, `export_metrics` returns `Measure`s |
+| `malformed` | Invalid dataset bytes → provider error path |
+
+```bash
+uv run python tests/generate_files.py  # manual regeneration
 ```
 
 ## Tech Stack
