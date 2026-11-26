@@ -36,10 +36,50 @@ class TestExpliTestPluginMetadata:
         config = plugin.config_type()
         assert config.frequency == ""
         assert config.window_size == ""
+        assert config.explainer_names == [
+            "tabular_ablation",
+            "feature_ablation",
+            "lime_tabular",
+            "shap",
+        ]
+        assert config.subset_size == 100
+        assert config.background_size == 50
         assert plugin.validate_config_form_data({}).model_dump() == {
             "frequency": "",
             "window_size": "",
+            "explainer_names": [
+                "tabular_ablation",
+                "feature_ablation",
+                "lime_tabular",
+                "shap",
+            ],
+            "subset_size": 100,
+            "background_size": 50,
         }
+
+    def test_explainer_names_checkbox_config(self, plugin):
+        # explainer_names is a multi-select checkbox over the full supported set,
+        # defaulted to the previously enabled explainers (see config_form.py).
+        schema = plugin.get_config_form_schema()
+        prop = schema["properties"]["explainer_names"]
+        assert prop["items"]["enum"] == [
+            "tabular_ablation",
+            "occlusion",
+            "feature_ablation",
+            "shapley_sampling",
+            "lime_tabular",
+            "kernel_shap",
+            "sampling_shap",
+            "shap",
+        ]
+        assert prop["uniqueItems"] is True
+        assert prop["default"] == [
+            "tabular_ablation",
+            "feature_ablation",
+            "lime_tabular",
+            "shap",
+        ]
+        assert plugin.form_ui_schema == {"explainer_names": {"ui:widget": "checkboxes"}}
 
     def test_metric_visualizations_radar(self, plugin):
         charts = plugin.get_metric_visualizations({})
@@ -62,6 +102,18 @@ class TestExpliTestPluginEvaluate:
 
         with pytest.raises(ValueError, match="Data Shape"):
             plugin.evaluate({})
+
+    def test_evaluate_with_custom_explainers(self, plugin):
+        case_data = load_case("default")
+        _set_inputs(plugin, case_data)
+        config = {**case_data["config"], "explainer_names": ["shap"]}
+
+        results = plugin.evaluate(config)
+
+        assert plugin.explainer_names == ["shap"]
+        for metric in EXPLAINABILITY_METRICS:
+            assert metric in results
+            assert len(results[metric]) > 0, f"No measures for metric: {metric}"
 
     @pytest.mark.parametrize("case", CASES)
     def test_evaluate(self, plugin, case):

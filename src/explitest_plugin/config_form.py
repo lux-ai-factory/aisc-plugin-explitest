@@ -1,4 +1,27 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
+
+# from: trustworthiness_xai.EXPLAINER_NAMES (supported by get_explainer_kwargs)
+Explainer = Literal[
+    "tabular_ablation",
+    "occlusion",
+    "feature_ablation",
+    "shapley_sampling",
+    "lime_tabular",
+    "kernel_shap",
+    "sampling_shap",
+    "shap",
+]
+
+# Default selection = the explainers enabled before this config field existed
+# (the previously uncommented values in plugin.ExpliTestPlugin).
+DEFAULT_EXPLAINERS: list[Explainer] = [
+    "tabular_ablation",
+    "feature_ablation",
+    "lime_tabular",
+    "shap",
+]
 
 
 class ConfigForm(BaseModel):
@@ -21,4 +44,25 @@ class ConfigForm(BaseModel):
         title="Window Size",
         description="Analysis window size (e.g., '90 days', '3 months')",
         examples=["90 days", "3 months"],
+    )
+
+    explainer_names: list[Explainer] = Field(
+        default=list(DEFAULT_EXPLAINERS),
+        title="Explainer",
+        description="Explainer algorithms to evaluate on the uploaded model.",
+        json_schema_extra={"uniqueItems": True},
+    )
+
+    subset_size: int = Field(
+        default=100,
+        title="Subset Size",
+        description="Test samples to keep for evaluation (capped to what the data allows).",
+        ge=1,
+    )
+
+    background_size: int = Field(
+        default=50,
+        title="Background Size",
+        description="Number of training rows used as the explainers' background dataset.",
+        ge=1,
     )

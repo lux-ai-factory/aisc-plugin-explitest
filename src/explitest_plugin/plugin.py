@@ -56,21 +56,15 @@ class ExpliTestPlugin(BaseEvaluationPlugin[ConfigForm]):
 
     ui_icon = "search_insights"
 
+    form_ui_schema = {
+        "explainer_names": {"ui:widget": "checkboxes"},
+    }
+
     xai_metric_names = [
         "Faithfulness",
         "Robustness",
         "Complexity",
         "Performance",
-    ]
-
-    explainer_names = [
-        "tabular_ablation",
-        "feature_ablation",
-        # "shapley_sampling",
-        "lime_tabular",
-        # "kernel_shap",
-        # "sampling_shap",
-        "shap",
     ]
 
     @classmethod
@@ -162,17 +156,16 @@ class ExpliTestPlugin(BaseEvaluationPlugin[ConfigForm]):
             evaluate_tabular_model,
             rank_and_select_top_k,
             _infer_metric_category,
-            EXPLAINER_NAMES,
         )
 
         if date is None:
             date = datetime.now()
 
         it_explainer_names = self.progress_bar(
-            EXPLAINER_NAMES,
+            self.explainer_names,
             desc="Evaluating each Explainer",
             start=1,
-            total=len(EXPLAINER_NAMES),
+            total=len(self.explainer_names),
         )
 
         _, summary_rows = evaluate_tabular_model(
@@ -233,6 +226,7 @@ class ExpliTestPlugin(BaseEvaluationPlugin[ConfigForm]):
         from sklearn.model_selection import train_test_split
 
         config = self.validate_config_form_data(config_data)
+        self.explainer_names = config.explainer_names
 
         target_col, date_feature, columns_features = self._read_datashape()
         frequency = config.frequency
@@ -266,11 +260,9 @@ class ExpliTestPlugin(BaseEvaluationPlugin[ConfigForm]):
         # Performance metrics
         metrics = self.compute_performance(x_test, y_true, model_session, date=default_date)
 
-        # NOTE: only a subset of the test set is considered
-        subset_size = min(
-            max(int(0.0001 * len(y_true)), 100),
-            len(y_true) - len(set(y_true)),
-        )
+        # NOTE: only a subset of the test set is considered; keep the class
+        # cap so stratification still holds when the data has fewer rows
+        subset_size = min(config.subset_size, len(y_true) - len(set(y_true)))
 
         x_test, _, y_true, _ = train_test_split(
             x_test,
@@ -283,7 +275,7 @@ class ExpliTestPlugin(BaseEvaluationPlugin[ConfigForm]):
         # XAI
         metrics.extend(
             self.xai_metrics(
-                x_train[:50],
+                x_train[: config.background_size],
                 x_test,
                 y_true,
                 model_session,
